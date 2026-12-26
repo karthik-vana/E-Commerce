@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  Sparkles,
   Plus,
   Heart,
   Scale,
@@ -162,13 +163,18 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (!page && !home)
-      main.current
-        ?.querySelectorAll(".user")
-        .item(main.current.querySelectorAll(".user").length - 1)
-        ?.scrollIntoView({ block: "start" });
+    const viewport = main.current;
+    if (!viewport || page || home) return;
+    const row = viewport.querySelector(".thread > section:last-of-type .user");
+    const latest = pending ? viewport.querySelector(".thread > .user") : row;
+    if (latest)
+      viewport.scrollTop +=
+        latest.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        12;
   }, [pending, active, page, turns.length]);
   function stop() {
+    if (pending) draft(pending);
     request.current?.abort();
     request.current = null;
     wait("");
@@ -184,7 +190,10 @@ function App() {
     fail("");
     draft("");
     find("");
-    setFilter(emptyFilters);
+    setFilter(
+      store.chats.find((c) => c.id === id)?.turns.at(-1)?.q.filters ??
+        emptyFilters,
+    );
     main.current?.scrollTo({ top: 0 });
     setTimeout(() => {
       if (!n && !id) input.current?.focus();
@@ -525,6 +534,16 @@ function App() {
             {page ? pages[page] : "ShopMind AI"}
           </strong>
           <div className="headerActions">
+            {providers.length > 0 && !chat && !page && (
+              <button
+                className="badge ai"
+                onClick={() => open("Settings")}
+                aria-label="AI ranking settings"
+              >
+                <Sparkles />
+                {store.cloud ? "AI on" : "Try AI"}
+              </button>
+            )}
             {chat && (
               <button
                 className="icon"

@@ -1,5 +1,4 @@
-import { api } from "../../server/api.ts";
-import type { Env } from "../../server/ai.ts";
+import { secondary } from "../../server/secondary.ts";
 export default (req: Request, ctx: { ip: string }) =>
-  api(req, process.env as Env, ctx.ip);
+  secondary(req, ctx.ip, process.env);
 export const config = { path: "/api/chat" };

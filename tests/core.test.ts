@@ -199,3 +199,55 @@ test("64 isolated concurrent requests, no network or AI calls", async () => {
     }),
   );
 });
+import { secondary } from "../server/secondary.ts";
+test("shortcuts retain language, budget and category", () => {
+  const a = plan(question("Compare these", ["హెడ్‌ఫోన్లు 5000 లోపు"])).answer;
+  assert.equal(a.lang, 2);
+  assert.deepEqual(a.ids, ["h2", "h1"]);
+  assert.equal(
+    plan(question("Show the cheapest", ["दौड़ के लिए जूते"])).answer.lang,
+    1,
+  );
+  assert.deepEqual(plan(question("Laptops $900")).answer.ids, []);
+});
+test("secondary hosts relay only opted-in validated questions and never cookies", async (t) => {
+  const remote = "https://shopmind-ai-kv.owner.workers.dev";
+  const stub = t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: string, init: RequestInit) => {
+      assert.equal(input, remote + "/api/chat");
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get("cookie"), null);
+      assert.equal(headers.get("authorization"), null);
+      assert.equal(headers.get("origin"), remote);
+      return new Response('{"answer":{}}\n', {
+        headers: { "content-type": "application/x-ndjson" },
+      });
+    },
+  );
+  const req = (q: Question, origin = "https://shop.test") =>
+    new Request("https://shop.test/api/chat", {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        cookie: "test=value",
+      },
+      body: JSON.stringify(q),
+    });
+  const relay = { SHOPMIND_WORKER_URL: remote };
+  await secondary(req({ ...sample, cloud: false }), "shop", relay);
+  await secondary(req(question("track order")), "shop", relay);
+  await secondary(req(sample), "shop", {
+    SHOPMIND_WORKER_URL: remote + ".invalid",
+  });
+  assert.equal(
+    (await secondary(req(sample, "https://other.test"), "shop", relay)).status,
+    403,
+  );
+  assert.equal(stub.mock.callCount(), 0);
+  const r = await secondary(req(sample), "shop", relay);
+  assert.equal(stub.mock.callCount(), 1);
+  assert.equal(await r.text(), '{"answer":{}}\n');
+});

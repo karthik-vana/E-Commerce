@@ -41,6 +41,9 @@
 * {
   box-sizing: border-box;
 }
+body {
+  overflow: hidden;
+}
 body,
 h1,
 h2,
@@ -843,7 +846,8 @@ input[type="checkbox"] {
 }
 .sr,
 .skip:not(:focus) {
-  position: absolute;
+  position: fixed;
+  inset: 0 auto auto 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1255,5 +1259,29 @@ input[type="checkbox"] {
   }
   header strong {
     font-size: 0.83rem;
+  }
+}
+.badge.ai {
+  color: var(--accent);
+  background: var(--wash);
+  border-color: var(--wash);
+}
+@media (max-width: 420px) {
+  .badge.ai svg {
+    display: none;
+  }
+  .headerActions {
+    gap: 2px;
+  }
+  .badge {
+    padding: 0 6px;
+  }
+  header strong.mobile {
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 350px) {
+  .badge.ai {
+    display: none;
   }
 }
