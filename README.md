@@ -1,157 +1,56 @@
-# 🛍️ ShopMind AI — E-Commerce Chatbot
+# ShopMind AI
 
-> **Production-grade AI shopping assistant powered by Groq LPU Inference**
+A personal shopping assistant for exploring products, comparing trade-offs and keeping a shortlist. Its 12 sample products, prices, specs and illustrations are fictional. No store is connected. It cannot look up an order, initiate a refund, verify reviews or take a payment.
 
-<div align="center">
+## Run on your computer
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.35+-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![Groq](https://img.shields.io/badge/Groq-LPU_Inference-6366f1?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)
+Install Node.js 24 LTS and Git. In PowerShell, Terminal or a shell, run
 
-</div>
-
-# 🛒 ShopMind AI – E‑Commerce App
-
-🔗 **Live Demo:** [https://e-commerce1.streamlit.app](https://e-commerce1.streamlit.app)
-
----
-
-## ✨ Overview
-
-**ShopMind AI** is an intelligent e-commerce chatbot that delivers smart product recommendations, order tracking, price comparisons, and policy guidance — all powered by state-of-the-art LLMs running on Groq's ultra-fast LPU inference engine.
-
-### Key Highlights
-
-- 🤖 **9 AI Models** — LLaMA 3.3 70B, Qwen 3 32B, Kimi K2, GPT OSS, Gemma 2, Mixtral, and more
-- ⚡ **Sub-2-second responses** via Groq's LPU inference
-- 🎭 **6 Personas** — Friendly, Professional, Expert, Concise, Luxury Concierge, Qwen Mode
-- 🌐 **14 Languages** supported
-- 🛡️ **Enterprise security** — input sanitisation, prompt injection defence, rate limiting
-- 📊 **Real-time metrics** — response timer, session stats, word counter
-
----
-
-## 🚀 Features
-
-| Feature | Description |
-|---------|-------------|
-| 🔍 Product Discovery | Smart recommendations based on budget, preferences, and use case |
-| 📦 Order Tracking | Step-by-step guidance for tracking orders |
-| ⚖️ Price Comparison | Side-by-side product comparisons with pros/cons |
-| ↩️ Returns & Refunds | Clear policy guidance and return process walkthrough |
-| 🎁 Gift Suggestions | Curated gift ideas within any budget |
-| 💳 Payment Info | Supported payment methods and EMI options |
-| 🚚 Shipping Details | Delivery timelines and shipping policies |
-| ⚡ Quick Presets | One-click Fast, Quality, Expert, Qwen, Creative, and Safe modes |
-
----
-
-## 🤖 Available Models
-
-| Model | Provider | Context | Best For |
-|-------|----------|---------|----------|
-| 🦙 LLaMA 3.3 70B Versatile | Meta | 128K | Best overall quality |
-| ⚡ LLaMA 3.1 8B Instant | Meta | 131K | Ultra-fast responses |
-| 🧠 Qwen 3 32B | Alibaba | 32K | Reasoning & multilingual |
-| 🛡️ GPT OSS Safeguard 20B | OpenAI | 16K | Safety-focused |
-| 🌙 Kimi K2 Instruct | Moonshot AI | 131K | Instruction following |
-| 💎 Gemma 2 9B IT | Google | 8K | Balanced performance |
-| 🔀 Mixtral 8x7B | Mistral | 32K | MoE architecture |
-| 🦙 LLaMA 3 70B | Meta | 8K | Classic 70B power |
-| 🏃 LLaMA 3 8B | Meta | 8K | Lightweight queries |
-
----
-
-## 🏗️ Architecture
-
-```
-ShopMind AI
-├── app.py                      # Streamlit entry point
-├── config.py                   # Central configuration & model registry
-├── src/
-│   ├── api/
-│   │   └── groq_client.py      # Groq REST client (retry, timeout, fallback)
-│   ├── prompts/
-│   │   └── ecommerce_prompts.py # Prompt engine, personas, few-shot examples
-│   ├── services/
-│   │   ├── chat_service.py     # Request pipeline & model orchestration
-│   │   └── session_service.py  # Session state management
-│   ├── ui/
-│   │   └── components.py       # Premium dark UI with glassmorphism
-│   └── utils/
-│       ├── logger.py           # Rotating file + console logging
-│       └── security.py         # Input sanitisation & rate limiting
-├── .streamlit/
-│   └── config.toml             # Streamlit theme configuration
-├── requirements.txt
-└── .env.example
+```sh
+git clone https://github.com/karthik-vana/E-Commerce.git
+cd E-Commerce
+npm ci
+npm run build
+npm start
 ```
 
----
+Open [ShopMind on port 4173](http://127.0.0.1:4173). To edit with hot reload, keep the server running and run `npm run dev` in a second terminal. Use the Vite URL it prints. The server accepts same-origin requests on localhost and 127.0.0.1. Restart the server after backend or environment changes.
 
-## ⚙️ Setup & Installation
+Try “Travel headphones under ₹5,000”, followed by “Compare these”. Use Explore to filter by category, brand, specification or budget. Select two or three products for a table. Choose the heart to save a product. Use Ctrl/Cmd + K to search chats. Enter sends a message and Shift + Enter starts a new line.
 
-### 1. Clone the repository
+English, Hindi and Telugu are supported for catalog questions and order guidance. Try “ల్యాప్‌టాప్ 60000 లోపు” or “दौड़ के लिए जूते”. The navigation and product specs are in English. The parser covers the sample categories, common preferences and INR budgets. It can miss paraphrases, mixed languages, negation, unsupported brands and complex constraints. Use the filters for exact constraints.
 
-```bash
-git clone https://github.com/YOUR_USERNAME/ecommerce-chatbot.git
-cd ecommerce-chatbot
+## AI and privacy
+
+The catalog works with no credentials. To enable optional model ranking, first verify your provider account has **no billing or paid overages**. Use only a free account. Copy `.env.example` to `.env` for local use. In production use the host's encrypted secret settings. Never paste secrets into chat, put them in client variables or commit them. Revoke exposed credentials.
+
+| Server setting | Purpose |
+| --- | --- |
+| FREE_ONLY_CONFIRMED | Set to yes only after confirming a hard free plan. This flag cannot inspect your subscription. |
+| GROQ_API_KEY | Optional [Groq key](https://console.groq.com/keys) from an unbilled account |
+| CF_ACCOUNT_ID and CF_AI_TOKEN | Optional Cloudflare HTTP fallback for Node hosts. Use a scoped [Workers AI inference token](https://dash.cloudflare.com/profile/api-tokens). |
+| AI | Cloudflare Workers binding configured in wrangler.jsonc. No runtime token needed for this path. |
+
+On a configured deployment, open **Settings → Allow AI ranking**. Each eligible question and at most two recent questions may go to the listed providers. Keep personal data out of chats. Simple answers, order guidance, single matches and cheapest-item sorting do not need inference. The reply shows its source. Local fallback means no model response was accepted. Browser history, wishlist, settings and feedback stay on that device. Use Settings to disable history or erase data. This app has no user accounts or cross-device sync.
+
+## Check changes
+
+```sh
+npm test
+npm run build
+npx playwright install --with-deps chromium firefox webkit
+npm run e2e
+npm audit --omit=dev
 ```
 
-### 2. Install dependencies
+End-to-end tests start their own production server. Stop any existing instance on port 4173 first. For the deterministic benchmark, start the app and run `npm run bench` in a second shell. Setting SHOPMIND_URL to an authorized deployment also exercises two real model requests and checks the streamed choice. Do this only with free quota available.
 
-```bash
-pip install -r requirements.txt
-```
+## Release and maintain
 
-### 3. Configure environment
+After changing the catalog or API, update the fixtures and rerun all checks. Keep dependency changes in the lockfile. Review provider quotas, regional conditions and data policies before enabling new routes. Inspect aggregate failures and rate limits in the host dashboard without recording question bodies.
 
-```bash
-cp .env.example .env
-# Edit .env and add your Groq API key
-```
+- [Deployment, rollback and secret management](docs/deploy.md)
+- [Architecture, guardrails and provider comparison](docs/architecture.md)
+- [GitHub Actions runs](https://github.com/karthik-vana/E-Commerce/actions)
 
-### 4. Run locally
-
-```bash
-streamlit run app.py
-```
-
-The app will open at `http://localhost:8501`
-
----
-
-## 🌐 Deployment (Streamlit Cloud)
-
-1. Push this repo to GitHub
-2. Go to [share.streamlit.io](https://share.streamlit.io)
-3. Connect your GitHub repo
-4. Set **Main file path**: `app.py`
-5. In **Advanced Settings → Secrets**, add:
-   ```toml
-   GROQ_API_KEY = "your_groq_api_key_here"
-   GROQ_MODEL = "llama-3.3-70b-versatile"
-   ```
-6. Click **Deploy**
-
----
-
-## 🛡️ Security
-
-- **Input sanitisation** — HTML tags, JS injection, and prompt injection patterns are stripped
-- **Domain guardrail** — Only e-commerce queries are processed; off-topic requests are politely declined
-- **Rate limiting** — 30 requests per minute per session
-- **No hardcoded secrets** — All API keys loaded from environment variables
-
----
-
-## 📄 License
-
-This project is open source under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-  <strong>Built with ❤️ using Streamlit & Groq</strong>
-</div>
+The pre-migration Streamlit implementation remains in [Git history](https://github.com/karthik-vana/E-Commerce/tree/bfb0ed2b9e9d401223e0a40da5af313348206f64). Use the new Node or Workers entry point. The old Streamlit hosting setup cannot run the Vite client.

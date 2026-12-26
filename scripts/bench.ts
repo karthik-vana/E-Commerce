@@ -1,0 +1,67 @@
+import { emptyFilters, type Answer } from "../src/catalog.ts";
+const url = process.env.SHOPMIND_URL ?? "http://127.0.0.1:4173";
+const wantAI = !!process.env.SHOPMIND_URL;
+const origin = new URL(url).origin;
+const health = await fetch(origin + "/api/chat");
+if (!health.ok) throw Error("Cannot reach ShopMind");
+const { providers } = await health.json();
+console.log("Enabled providers", providers);
+const cases = [
+  { query: "Travel headphones under ₹5,000", expected: "h1", cloud: true },
+  {
+    query: "Compare laptops for editing and gaming",
+    expected: "l3",
+    cloud: true,
+  },
+  { query: "నడక కోసం షూలు", expected: "s2", cloud: false },
+  { query: "दौड़ के लिए जूते", expected: "s1", cloud: false },
+];
+let correct = 0,
+  online = 0;
+for (const c of cases) {
+  const started = performance.now();
+  const res = await fetch(origin + "/api/chat", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({
+      query: c.query,
+      filters: emptyFilters,
+      history: [],
+      style: "Friendly",
+      language: "Auto",
+      cloud: wantAI && c.cloud,
+    }),
+    signal: AbortSignal.timeout(19000),
+  });
+  if (!res.ok) throw Error("HTTP " + res.status);
+  const events = (await res.text())
+    .trim()
+    .split("\n")
+    .map((s) => JSON.parse(s));
+  const result = events.at(-1).answer as Answer;
+  const ranked = result.ids[0] === c.expected;
+  const deltas = events.filter((e) => e.delta);
+  if (ranked) correct++;
+  if (
+    c.cloud &&
+    deltas.length &&
+    deltas.map((e) => e.delta).join("") === result.text &&
+    /Groq|Cloudflare/.test(result.source)
+  )
+    online++;
+  console.log({
+    query: c.query,
+    source: result.source,
+    ranked,
+    deltas: deltas.length,
+    ms: Math.round(performance.now() - started),
+  });
+}
+console.log(
+  "Top choice matches:",
+  correct,
+  "/ 4. Verified remote responses:",
+  online,
+  "/ " + (wantAI ? 2 : 0),
+);
+if (correct !== 4 || (wantAI && online !== 2)) process.exitCode = 1;
