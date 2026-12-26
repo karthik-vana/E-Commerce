@@ -1,0 +1,61 @@
+name: ShopMind quality
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/shopmind-assistant]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run e2e
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - run: npm install --prefix "$RUNNER_TEMP/deploy" --no-save wrangler@4.177.0
+      - name: Deploy to Workers Free
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -eo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing deployment credentials"; exit 1; }
+          "$RUNNER_TEMP/deploy/node_modules/.bin/wrangler" deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -Eo 'https://shopmind-ai-kv\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)
+          echo "SHOPMIND_URL=$url" >> "$GITHUB_ENV"
+          echo "Deployed $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify public catalog and AI response
+        run: |
+          curl -fsS --retry 5 --retry-all-errors "$SHOPMIND_URL/api/chat"
+          npm run bench
