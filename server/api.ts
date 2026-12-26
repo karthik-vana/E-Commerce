@@ -5,6 +5,7 @@ import {
   languages,
   type Question,
 } from "../src/catalog.ts";
+import { relayRanking } from "./relay.ts";
 import { plan } from "../src/engine.ts";
 import { recommend, routes, type Env } from "./ai.ts";
 const headers = {
@@ -96,43 +97,6 @@ export async function api(
   const q = await parse(req).catch(() => null);
   if (!valid(q)) return fail(400, "Check your message and filters.");
   const p = plan(q);
-  if (relay && q.cloud && p.options.length) {
-    try {
-      const body = JSON.stringify({
-        query: q.query,
-        history: q.history,
-        filters: {
-          category: q.filters.category,
-          brand: q.filters.brand,
-          max: q.filters.max,
-          spec: q.filters.spec,
-        },
-        language: q.language,
-        style: q.style,
-        cloud: true,
-      });
-      const upstream = await fetch(relay + "/api/chat", {
-        method: "POST",
-        redirect: "error",
-        headers: { origin: relay, "Content-Type": "application/json" },
-        body,
-        signal: AbortSignal.any([req.signal, AbortSignal.timeout(14500)]),
-      });
-      if (
-        upstream.ok &&
-        upstream.headers.get("content-type")?.startsWith("application/x-ndjson")
-      )
-        return new Response(upstream.body, {
-          headers: {
-            ...headers,
-            "Content-Type": "application/x-ndjson; charset=utf-8",
-          },
-        });
-      await upstream.body?.cancel();
-    } catch {
-      /* Fall through to safe deterministic results. */
-    }
-  }
   const encoder = new TextEncoder();
   const abort = new AbortController();
   const signal = AbortSignal.any([req.signal, abort.signal]);
@@ -143,9 +107,27 @@ export async function api(
           controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
       try {
-        const answer = await recommend(q, p, env, signal, (delta) =>
-          send({ delta }),
-        );
+        let partial = false;
+        const emit = (delta: string) => {
+          partial = true;
+          send({ delta });
+        };
+        let answer = await recommend(q, p, env, signal, emit);
+        if (relay && !partial && answer.source === "Local fallback") {
+          try {
+            const timeLeft = routes(env, p.complex).length ? 8000 : 15000;
+            answer =
+              (await relayRanking(
+                relay,
+                q,
+                p,
+                AbortSignal.any([signal, AbortSignal.timeout(timeLeft)]),
+                emit,
+              )) ?? answer;
+          } catch {
+            signal.throwIfAborted();
+          }
+        }
         send({ answer });
       } catch {
         send({ error: "Interrupted. Try again." });

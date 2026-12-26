@@ -23,3 +23,11 @@ For rollback select the last known working version in the host deployments panel
 ### Sharing a verified Worker
 
 The deploy job reads GitHub Actions repository secrets. It also accepts the existing aliases CLOUDFARE_API_TOKEN and CLOUDFARE_ACCOUNT_ID. The standard CLOUDFLARE names take precedence. Keep only one matching pair when rotating keys. After verification, secondary hosts may set SHOPMIND_WORKER_URL to the exact HTTPS origin of this account's shopmind-ai-kv Worker on workers.dev, without a trailing slash. Do not use an untrusted Worker. Leave the setting empty for local catalog mode. No credentials are forwarded. The relay forwards validated questions and history only for opted-in eligible rankings. The Worker sees a shared outbound IP, so its client limit can affect multiple visitors. Using one Worker also shares the daily free allowance.
+
+### Sharing the Vercel production API with Netlify
+
+On this project's Netlify production site, set SHOPMIND_VERCEL_URL to https://shopmind-ai-kv.vercel.app only after checking the owner, Free plan and /api/chat on Vercel. Redeploy Netlify. This public address contains no key. The server limits this route to https://shopmind-ai-kv.netlify.app and that exact destination. Preview deployments cannot use the shared Groq key. Leave the variable blank to disable it and remove it before giving up the Vercel domain.
+
+The Vercel key stays in the Production environment as a sensitive variable. Direct Groq inference requires FREE_ONLY_CONFIRMED=yes. An optional SHOPMIND_WORKER_URL on Vercel can supply a Cloudflare fallback after Groq errors or quota exhaustion, before any output. A directly configured Workers binding or Cloudflare HTTP account takes precedence over a relay. Netlify should use only one of the two public addresses. The Worker URL takes priority.
+
+For a first Worker deployment, the [Workers roles guide](https://developers.cloudflare.com/workers/authorization/workers/) distinguishes creation from updates. Create shopmind-ai-kv in the dashboard first and scope the automation token to Editor on that Worker. Creating the Worker from CI requires Workers product Admin. Use the same account as the Actions account ID. An AI-only token cannot deploy scripts. Rotate exposed keys before use.

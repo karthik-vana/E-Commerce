@@ -249,5 +249,130 @@ test("secondary hosts relay only opted-in validated questions and never cookies"
   assert.equal(stub.mock.callCount(), 0);
   const r = await secondary(req(sample), "shop", relay);
   assert.equal(stub.mock.callCount(), 1);
-  assert.equal(await r.text(), '{"answer":{}}\n');
+  assert.equal((await r.json()).answer.source, "Local fallback");
+});
+
+test("chained follow-ups retain the shopper's language and named comparison", () => {
+  const a = plan(
+    question("Show the cheapest", ["హెడ్‌ఫోన్లు 5000 లోపు", "Compare these"]),
+  ).answer;
+  assert.equal(a.lang, 2);
+  assert.deepEqual(a.ids, ["h2", "h1"]);
+  assert.deepEqual(
+    plan(question("Show products", ["Compare Aural Halo vs Melo Lite"])).answer
+      .ids,
+    ["h2", "h1"],
+  );
+  assert.deepEqual(plan(question("Headphones without ANC")).answer.ids, ["h2"]);
+  assert.deepEqual(plan(question("Headphones with ANC")).answer.ids, [
+    "h1",
+    "h3",
+  ]);
+});
+
+const netOrigin = "https://shopmind-ai-kv.netlify.app";
+const vcOrigin = "https://shopmind-ai-kv.vercel.app";
+const hosted = (data: Question, origin = netOrigin) =>
+  new Request(origin + "/api/chat", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(data),
+  });
+function remoteStream(text: string, source: string) {
+  const events = [
+    { delta: text.slice(0, 2) },
+    { delta: text.slice(2) },
+    { answer: { source, text, ids: ["untrusted"] } },
+  ];
+  return new Response(events.map((e) => JSON.stringify(e) + "\n").join(""), {
+    headers: { "content-type": "application/x-ndjson" },
+  });
+}
+test("Netlify verifies shared model text, limits context and reconstructs product IDs", async (t) => {
+  const settings = { SHOPMIND_VERCEL_URL: vcOrigin };
+  const mockFetch = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, options: RequestInit) => {
+      assert.equal(url, vcOrigin + "/api/chat");
+      if (!options.body)
+        return Response.json({ providers: ["Groq", "Unknown"] });
+      assert.deepEqual(JSON.parse(String(options.body)).history, [
+        "Hello",
+        "Hi there",
+      ]);
+      return remoteStream(fixtures.options[1], "Groq · gpt-oss-20b");
+    },
+  );
+  const health = await secondary(
+    new Request(netOrigin + "/api/chat"),
+    "public",
+    settings,
+  );
+  assert.deepEqual((await health.json()).providers, ["Groq"]);
+  const response = await secondary(
+    hosted({
+      ...sample,
+      history: ["Old", "Hello", "Hi there", "name@example.test"],
+    }),
+    "public",
+    settings,
+  );
+  const events = (await response.text())
+    .trim()
+    .split("\n")
+    .map((s) => JSON.parse(s));
+  assert.equal(events[0].delta + events[1].delta, fixtures.options[1]);
+  assert.equal(events[2].answer.ids[0], fixtures.answer.ids[1]);
+  assert.equal(events[2].answer.source, "Groq · gpt-oss-20b");
+  await (await secondary(hosted(sample, vcOrigin), "public", settings)).text();
+  await (
+    await secondary(hosted(sample), "public", {
+      SHOPMIND_VERCEL_URL: vcOrigin + ".invalid",
+    })
+  ).text();
+  assert.equal(mockFetch.mock.callCount(), 2);
+});
+test("unapproved relay content and missing context cannot change the local result", async (t) => {
+  const settings = { SHOPMIND_VERCEL_URL: vcOrigin };
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    remoteStream("Unauthorized claim", "Groq · gpt-oss-20b"),
+  );
+  const r = await secondary(hosted(sample), "public", settings);
+  assert.deepEqual((await r.json()).answer, {
+    ...fixtures.answer,
+    source: "Local fallback",
+  });
+  await (
+    await secondary(
+      hosted(question("Compare these", ["Headphones", "ok", "thanks"])),
+      "public",
+      settings,
+    )
+  ).text();
+  assert.equal(stub.mock.callCount(), 1);
+});
+test("direct provider quota can fall back to the verified Worker without forwarding the key", async (t) => {
+  const worker = "https://shopmind-ai-kv.owner.workers.dev";
+  const stub = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, opts: RequestInit) => {
+      if (url.startsWith("https://api.groq.com/"))
+        return new Response(null, { status: 429 });
+      assert.equal(url, worker + "/api/chat");
+      assert.equal(new Headers(opts.headers).get("authorization"), null);
+      assert.equal(String(opts.body).includes("test-only"), false);
+      return remoteStream(fixtures.options[0], "Cloudflare · gpt-oss-20b");
+    },
+  );
+  const r = await secondary(hosted(sample, vcOrigin), "vc", {
+    ...env,
+    SHOPMIND_WORKER_URL: worker,
+  });
+  assert.equal(
+    JSON.parse((await r.text()).trim().split("\n").at(-1)!).answer.source,
+    "Cloudflare · gpt-oss-20b",
+  );
+  assert.equal(stub.mock.callCount(), 2);
 });

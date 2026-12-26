@@ -61,10 +61,12 @@ export function plan(q: Question): Plan {
   const past = q.history.slice(-6).map(normalize);
   const recent = [query, ...past.reverse()];
   // UI shortcuts should not switch a Telugu or Hindi conversation to English.
-  const shortcut = /^(compare these|show the cheapest|show products)$/.test(
-    query,
-  );
-  const languageTurns = shortcut ? recent.slice(1) : recent;
+  const isShortcut = (s: string) =>
+    /^(compare these|show the cheapest|show products)$/.test(s);
+  const shortcut = isShortcut(query);
+  const languageTurns = shortcut
+    ? recent.filter((s) => !isShortcut(s))
+    : recent;
   const picked = languages.indexOf(q.language);
   const lang = (
     picked > 0
@@ -134,9 +136,10 @@ export function plan(q: Question): Plan {
         "వ్యక్తిగత వివరాలు లేకుండా షాపింగ్ గురించి అడగండి.",
       ),
     );
-  const named = catalog.filter((p) =>
-    new RegExp("\\b" + p.name.toLowerCase() + "\\b").test(query),
-  );
+  const namedIn = (s: string) =>
+    catalog.filter((p) =>
+      new RegExp("\\b" + p.name.toLowerCase() + "\\b").test(s),
+    );
   const getGroup = (s: string) => groups.findIndex((re) => re.test(s));
   const previousGroup = recent.map(getGroup).find((x) => x !== -1);
   const group =
@@ -145,6 +148,9 @@ export function plan(q: Question): Plan {
     (s, i) => i > 0 && getGroup(s) >= 0 && getGroup(s) !== previousGroup,
   );
   const context = recent.slice(0, boundary === -1 ? recent.length : boundary);
+  const named = shortcut
+    ? namedIn(context.find((s) => !isShortcut(s)) ?? "")
+    : namedIn(query);
   const whole = context.join(" ");
   const compare = /compar|\bvs\b|difference|तुलना|పోల్చ|తేడా/.test(query);
   const unsupported =
@@ -158,6 +164,12 @@ export function plan(q: Question): Plan {
   const priority = Object.entries(preferences)
     .filter(([, r]) => r.test(whole))
     .map(([name]) => name);
+  const noANC = context.find((s) => /\banc\b|noise cancell/.test(s));
+  const excludeANC =
+    !!noANC &&
+    /(?:without|no|exclude|avoid|non-?)\s*(?:active )?(?:anc|noise cancell)/.test(
+      noANC,
+    );
   const spec = context
     .map(
       (s) =>
@@ -214,7 +226,9 @@ export function plan(q: Question): Plan {
         ? (!group || p.category === group) &&
           (!brandList.length || brandList.includes(p.brand))
         : named.includes(p)) &&
-      (!spec || p.spec.includes(spec)) &&
+      (excludeANC && spec === "ANC"
+        ? !p.spec.includes("ANC")
+        : !spec || p.spec.includes(spec)) &&
       (max === undefined || p.price <= max),
   );
   const cheap = /cheap|cheaper|lowest|सस्ता|सस्ते|చవక|తక్కువ/.test(query);
