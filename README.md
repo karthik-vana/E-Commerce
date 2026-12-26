@@ -33,7 +33,7 @@ The catalog works with no credentials. To enable optional model ranking, first v
 | CF_ACCOUNT_ID and CF_AI_TOKEN | Optional Cloudflare HTTP fallback for Node hosts. Use a scoped [Workers AI inference token](https://dash.cloudflare.com/profile/api-tokens). |
 | AI | Cloudflare Workers binding configured in wrangler.jsonc. No runtime token needed for this path. |
 
-On a configured deployment, open **Settings → Allow AI ranking**. Each eligible question and at most two recent questions may go to the listed providers. Keep personal data out of chats. Simple answers, order guidance, single matches and cheapest-item sorting do not need inference. The reply shows its source. Local fallback means no model response was accepted. Browser history, wishlist, settings and feedback stay on that device. Use Settings to disable history or erase data. This app has no user accounts or cross-device sync.
+On a configured deployment, open **Settings → Allow AI ranking**. Each eligible question and at most two recent questions may go to the listed providers. Keep personal data out of chats. Simple answers, order guidance, a single strongest match and cheapest-item sorting do not need inference. The reply shows its source. Local fallback means no model response was accepted. Browser history, wishlist, settings and feedback stay on that device. Use Settings to disable history or erase data. This app has no user accounts or cross-device sync.
 
 ## Check changes
 
@@ -59,4 +59,4 @@ The pre-migration Streamlit implementation remains in [Git history](https://gith
 
 ### Production AI check
 
-The Netlify site can share the Vercel API without a second copy of the Groq key. See the [deployment guide](docs/deploy.md) for the allowed address and fallback settings. Visit Settings, enable **Allow AI ranking**, then ask for travel headphones under ₹5,000. Look for the provider and model beside the reply. Try a Telugu or Hindi request in a new chat. A label of Demo catalog, Local guide, Local fallback or Offline indicates a response without accepted model text.
+The Netlify site can share the Vercel API without a second copy of the Groq key. See the [deployment guide](docs/deploy.md) for the allowed address and fallback settings. Visit Settings, enable **Allow AI ranking**, then ask “Headphones under ₹5,000 to block background chatter”. AI ranks tied matches using details beyond keyword scores. When one product matches more of the stated preferences, the catalog ranks it first without a model call. Look for the provider and model beside the reply. Try a Telugu or Hindi request in a new chat. A label of Demo catalog, Local guide, Local fallback or Offline indicates a response without accepted model text.

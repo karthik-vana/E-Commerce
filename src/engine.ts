@@ -291,9 +291,18 @@ export function plan(q: Question): Plan {
     compare,
     source: "Demo catalog",
   };
+  // Result order is descending by matched preferences. Only equally strong
+  // matches can compete for first place. Keep the rest visible for comparison.
+  const tied =
+    !cheap && !suffix
+      ? options.slice(
+          0,
+          result.filter((item) => score(item) === score(result[0])).length,
+        )
+      : [];
   return {
     answer,
-    options: result.length > 1 && !suffix && !cheap ? options : [],
+    options: tied.length > 1 ? tied : [],
     complex: compare || priority.length > 1 || query.length > 70 || lang > 0,
   };
 }
