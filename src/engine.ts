@@ -5,6 +5,8 @@ import {
   categories,
   languages,
   money,
+  checkedOn,
+  type Product,
   specs,
   type Lang,
   type Question,
@@ -41,7 +43,24 @@ const normalize = (s: string) =>
     .toLowerCase()
     .replace(/[०-९౦-౯]/g, (c) => String((c.charCodeAt(0) % 128) - 102))
     .replace(/(\d),(?=\d)/g, "$1");
+function modelTerms(p: Product) {
+  const code = p.variant.split(" · ")[0];
+  return [
+    p.name,
+    ...(/\d/.test(code) ? [code] : []),
+    ...(/^(Tune|Rockerz Plus) /.test(p.name)
+      ? [p.name.replace(/^(Tune|Rockerz) (Plus )?/, "")]
+      : []),
+  ].map(normalize);
+}
+function contains(input: string, term: string) {
+  return new RegExp(
+    "\\b" + term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b",
+  ).test(input);
+}
 function budget(s: string) {
+  // Model and style numbers such as 310476_01 or RTX 3050 are not INR limits.
+  s = s.replace(/\b(?:rtx|gtx)\s*\d{4}a?\b|\b\d{6}_\d{2}\b/g, "");
   const m = s.match(
     /(?:₹|rs\.?|inr|under|below|budget(?: of)?|less than|up to|max(?:imum)?|within|around|तक|లోపు)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(k|thousand|వేల|हजार|हज़ार)?|(\d+(?:\.\d+)?)\s*(k\b|వేల|हजार|हज़ार|रुपये|रुपए|రూ|లోపు|से कम|तक|కంటే)/,
   );
@@ -100,7 +119,7 @@ export function plan(q: Question): Plan {
       ),
     );
   if (
-    /order|track|parcel|deliver|shipping|package|ऑर्डर|डिलीवरी|ट्रैक|ఆర్డర్|డెలివరీ|ట్రాక్/.test(
+    /\borders?\b|track(?:ing)? (?:my |this |an )?(?:order|delivery|parcel)|parcel|deliver|shipping|package|ऑर्डर|डिलीवरी|ट्रैक|ఆర్డర్|డెలివరీ|ట్రాక్/.test(
       query,
     )
   )
@@ -111,16 +130,34 @@ export function plan(q: Question): Plan {
         "నేను ఆర్డర్ ట్రాక్ చేయలేను. విక్రేత యాప్‌లో ఆర్డర్ తెరిచి ట్రాకింగ్, డెలివరీ వివరాలు చూడండి. గడువు దాటితే అక్కడే సహాయం కోరండి. ఇక్కడ ఆర్డర్ నంబర్ పంపవద్దు.",
       ),
     );
+  const trustRequest =
+    /authentic|genuine|fake|counterfeit|trusted|verified|original product|असली|नकली|నిజమైన|నకిలీ/.test(
+      query,
+    );
   if (
-    /review|rating|coupon|discount|stock|available now|deal today|live price|policy|warranty|छूट|स्टॉक|ఆఫర్|స్టాక్/.test(
+    trustRequest &&
+    (/fake|counterfeit|seller|authenticity|is this|नकली|నకిలీ/.test(query) ||
+      (!groups.some((re) => re.test(query)) &&
+        !brands.some((b) => contains(query, b.toLowerCase())) &&
+        !/products?|items?/.test(query)))
+  )
+    return simple(
+      say(
+        "I check model details against official brand pages. I can’t authenticate an individual item or a third-party seller. Open the brand link on the product card to check the exact model and seller.",
+        "मॉडल की जानकारी ब्रांड के पेज से मिलाई गई है। किसी विक्रेता या सामान के असली होने की पुष्टि मैं नहीं कर सकता। कार्ड पर ब्रांड का लिंक देखें।",
+        "మోడల్ వివరాలను బ్రాండ్ పేజీతో సరిపోల్చాను. విక్రేతను లేదా ఒక వస్తువు అసలైనదో కాదో నిర్ధారించలేను. కార్డులోని బ్రాండ్ లింక్ చూడండి.",
+      ),
+    );
+  if (
+    /review|rating|coupon|discount|stock|availability|available now|deal today|(?:current|live|today.s|latest) price|price (?:today|now)|policy|warranty|छूट|स्टॉक|ఆఫర్|స్టాక్/.test(
       query,
     )
   )
     return simple(
       say(
-        "This demo has no live pricing, stock, ratings or store policies. Check the seller’s listing and checkout total before buying.",
-        "इस डेमो में लाइव कीमत, स्टॉक, रेटिंग या स्टोर की नीति नहीं है। खरीदने से पहले विक्रेता से जाँचें।",
-        "ఈ డెమోలో ప్రస్తుత ధరలు, స్టాక్, రేటింగ్‌లు లేదా స్టోర్ నియమాలు లేవు. కొనేముందు విక్రేత దగ్గర చూడండి.",
+        "Prices are dated snapshots. Open the official brand link on a card to check current pricing, availability and terms. I can’t verify stock, reviews or discounts in real time.",
+        "मेरे पास लाइव कीमत, स्टॉक, रेटिंग या स्टोर की नीति नहीं है। खरीदने से पहले विक्रेता से जाँचें।",
+        "నా దగ్గర ప్రస్తుత ధరలు, స్టాక్, రేటింగ్‌లు లేదా స్టోర్ నియమాలు లేవు. కొనేముందు విక్రేత దగ్గర చూడండి.",
       ),
     );
   if (
@@ -137,10 +174,13 @@ export function plan(q: Question): Plan {
       ),
     );
   const namedIn = (s: string) =>
-    catalog.filter((p) =>
-      new RegExp("\\b" + p.name.toLowerCase() + "\\b").test(s),
-    );
-  const getGroup = (s: string) => groups.findIndex((re) => re.test(s));
+    catalog.filter((p) => modelTerms(p).some((term) => contains(s, term)));
+  const getGroup = (s: string) => {
+    const group = groups.findIndex((re) => re.test(s));
+    if (group >= 0) return group;
+    const model = namedIn(s)[0];
+    return model ? categories.indexOf(model.category) : -1;
+  };
   const previousGroup = recent.map(getGroup).find((x) => x !== -1);
   const group =
     previousGroup === undefined ? undefined : categories[previousGroup];
@@ -153,13 +193,31 @@ export function plan(q: Question): Plan {
     : namedIn(query);
   const whole = context.join(" ");
   const compare = /compar|\bvs\b|difference|तुलना|పోల్చ|తేడా/.test(query);
+  // A partial match must not turn an unsupported model into a recommendation.
+  const remaining = named.reduce(
+    (s, p) => s.replaceAll(normalize(p.name), ""),
+    query,
+  );
+  const unknownModel =
+    /\b(?:tune|rockerz|vivobook|bip|wave call|tuf gaming|active)\s+(?:plus |go )?[a-z]?\d+[a-z]*\b/.test(
+      remaining,
+    );
+  const explicitBrands = brands.filter((b) => contains(query, b.toLowerCase()));
   const unsupported =
-    /\b(phone|phones|smartphones?|earbuds?|tv|tablet|camera|bikes?|bags?|books?|shirt|jeans|fridge|iphone|samsung|sony|apple|nike|adidas|lenovo|dell|asus|macbook|hp)\b|मोबाइल|ఫోను/.test(
+    unknownModel ||
+    (named.length > 0 &&
+      !shortcut &&
+      explicitBrands.length === 1 &&
+      named.some((p) => p.brand !== explicitBrands[0])) ||
+    /\b(?:speakers?|soundbars?|earphones?|airpods?|chargers?|power banks?|monitors?|routers?|airdopes|sandals?|slippers?)\b/.test(
+      query,
+    ) ||
+    /\b(phone|phones|smartphones?|earbuds?|tv|tablet|camera|bikes?|bags?|books?|shirt|jeans|fridge|iphone|samsung|sony|apple|nike|lenovo|dell|macbook|hp|acer|noise watch|sennheiser|bose|oneplus|xiaomi|realme|samsung|fossil|reebok|new balance|asics|garmin)\b|मोबाइल|ఫోను/.test(
       query,
     );
   const brandList =
     context
-      .map((s) => brands.filter((b) => s.includes(b.toLowerCase())))
+      .map((s) => brands.filter((b) => contains(s, b.toLowerCase())))
       .find((a) => a.length) ?? [];
   const priority = Object.entries(preferences)
     .filter(([, r]) => r.test(whole))
@@ -170,16 +228,22 @@ export function plan(q: Question): Plan {
     /(?:without|no|exclude|avoid|non-?)\s*(?:active )?(?:anc|noise cancell)/.test(
       noANC,
     );
-  const spec = context
-    .map(
-      (s) =>
-        specs.find((v) =>
+  const requestedSpecs =
+    context
+      .map((s) =>
+        named.reduce((rest, p) => rest.replace(normalize(p.name), ""), s),
+      )
+      .map((s) => {
+        const found = specs.filter((v) =>
           new RegExp("\\b" + v.toLowerCase() + "\\b").test(s),
-        ) ??
-        s.match(/\b(?:8|16|32)\s?gb\b/)?.[0].replace(/\s?gb/, " GB RAM") ??
-        (/noise cancell/.test(s) ? "ANC" : undefined),
-    )
-    .find(Boolean);
+        );
+        const ram = s.match(/\b(4|8|12|16|24|32|64)\s?gb\b/)?.[1];
+        if (ram && !found.includes(ram + " GB RAM"))
+          found.push(ram + " GB RAM");
+        if (/noise cancell/.test(s)) found.push("ANC");
+        return found;
+      })
+      .find((values) => values.length > 0) ?? [];
   const max = context.map(budget).find((v) => v !== undefined);
   if (/[$€£]|\b(?:usd|gbp|eur)\b/.test(query))
     return simple(
@@ -192,16 +256,16 @@ export function plan(q: Question): Plan {
   if (unsupported)
     return simple(
       say(
-        "I can’t verify that item in this demo. Try headphones, sneakers, smartwatches or laptops.",
-        "डेमो में यह आइटम नहीं मिला। हेडफोन, जूते, स्मार्टवॉच या लैपटॉप आज़माएँ।",
-        "ఈ డెమోలో అది లేదు. హెడ్‌ఫోన్లు, షూలు, వాచ్‌లు లేదా ల్యాప్‌టాప్‌లు చూడండి.",
+        "I don’t have an official listing for that item. Try headphones, sneakers, smartwatches or laptops.",
+        "इस आइटम की आधिकारिक लिस्टिंग नहीं मिली। हेडफोन, जूते, स्मार्टवॉच या लैपटॉप आज़माएँ।",
+        "ఈ వస్తువుకు అధికారిక లిస్టింగ్ లేదు. హెడ్‌ఫోన్లు, షూలు, వాచ్‌లు లేదా ల్యాప్‌టాప్‌లు చూడండి.",
       ),
     );
   if (
     !group &&
     !named.length &&
     !brandList.length &&
-    !spec &&
+    !requestedSpecs.length &&
     max === undefined &&
     !priority.length &&
     !q.filters.category &&
@@ -226,9 +290,11 @@ export function plan(q: Question): Plan {
         ? (!group || p.category === group) &&
           (!brandList.length || brandList.includes(p.brand))
         : named.includes(p)) &&
-      (excludeANC && spec === "ANC"
-        ? !p.spec.includes("ANC")
-        : !spec || p.spec.includes(spec)) &&
+      requestedSpecs.every((spec) =>
+        excludeANC && spec === "ANC"
+          ? !p.spec.includes("ANC")
+          : p.spec.includes(spec),
+      ) &&
       (max === undefined || p.price <= max),
   );
   const cheap = /cheap|cheaper|lowest|सस्ता|सस्ते|చవక|తక్కువ/.test(query);
@@ -240,24 +306,40 @@ export function plan(q: Question): Plan {
       ? pool.filter((p) => score(p) > 0)
       : pool;
   const result = relevant
+    .filter(
+      (p) =>
+        !(
+          group === "Sneakers" &&
+          priority.includes("running") &&
+          !named.length
+        ) || p.tags.includes("running"),
+    )
     .sort((a, b) => (cheap ? 0 : score(b) - score(a)) || a.price - b.price)
     .slice(0, 3);
   if (!result.length)
     return simple(
       say(
-        "No sample product matches all those filters. Clear filters or try a higher budget.",
+        "No reviewed listing matches those criteria. Try a different budget, brand or specification.",
         "कोई मेल नहीं मिला। फ़िल्टर हटाएँ या बजट बढ़ाएँ।",
-        "సరిపోయే నమూనా లేదు. ఫిల్టర్లు తొలగించండి లేదా బడ్జెట్ పెంచండి.",
+        "సరిపోయే ఉత్పత్తి లేదు. ఫిల్టర్లు తొలగించండి లేదా బడ్జెట్ పెంచండి.",
       ),
     );
   const options = result.map((p) => {
     const name = p.brand + " " + p.name;
+    const datedPrice =
+      (p.priceType === "MRP"
+        ? "MRP "
+        : say("Listed ", "सूची मूल्य ", "నమోదైన ధర ")) +
+      money(p.price) +
+      " (" +
+      checkedOn(p) +
+      ")";
     const detail =
       q.style === "Concise"
         ? ""
         : q.style === "Expert"
-          ? " · " + p.spec + " · " + money(p.price)
-          : " · " + money(p.price);
+          ? " · " + p.spec + " · " + datedPrice
+          : " · " + datedPrice;
     return (
       name +
       detail +
@@ -270,8 +352,13 @@ export function plan(q: Question): Plan {
       "."
     );
   });
-  const suffix =
-    compare && result.length === 1
+  const suffix = trustRequest
+    ? say(
+        " The brand pages below confirm model details. Check the seller and the individual item before paying.",
+        " ब्रांड के पेज पर मॉडल देखें। खरीदने से पहले विक्रेता और सामान की जाँच करें।",
+        " బ్రాండ్ పేజీలో మోడల్ చూడండి. కొనే ముందు విక్రేతను, వస్తువును తనిఖీ చేయండి.",
+      )
+    : compare && result.length === 1
       ? say(
           " Only one option matches.",
           " सिर्फ एक विकल्प मिला।",
@@ -289,7 +376,7 @@ export function plan(q: Question): Plan {
     ids: result.map((p) => p.id),
     lang,
     compare,
-    source: "Demo catalog",
+    source: "Brand catalog",
   };
   // Result order is descending by matched preferences. Only equally strong
   // matches can compete for first place. Keep the rest visible for comparison.

@@ -25,15 +25,23 @@ const mock = (value: string) =>
       "\n\ndata: [DONE]\n\n",
   );
 for (const [query, ids, lang] of [
-  ["Travel headphones under ₹5,000", ["h1", "h2"], 0],
-  ["Compare watches with GPS", ["w1", "w3"], 0],
-  ["लैपटॉप ६० हजार तक", ["l2", "l1"], 1],
-  ["హెడ్‌ఫోన్లు 5000 లోపు", ["h2", "h1"], 2],
-  ["ల్యాప్‌టాప్ 60000 లోపు", ["l2", "l1"], 2],
-  ["Aural ANC under ₹4000", ["h1"], 0],
-  ["Running shoes under ₹3k", ["s1", "s2"], 0],
-  ["Laptop for coding under 60k", ["l1", "l2"], 0],
-  ["laptop with 32 GB RAM", ["l3"], 0],
+  [
+    "Travel headphones under ₹5,000",
+    ["rockerz-plus-450-anc", "rockerz-425", "tune-520bt"],
+    0,
+  ],
+  ["Compare watches with GPS", ["bip-6", "active-2-square"], 0],
+  ["लैपटॉप ६० हजार तक", ["vivobook-go-15"], 1],
+  [
+    "హెడ్‌ఫోన్లు 5000 లోపు",
+    ["rockerz-425", "rockerz-plus-450-anc", "tune-520bt"],
+    2,
+  ],
+  ["ల్యాప్‌టాప్ 60000 లోపు", ["vivobook-go-15"], 2],
+  ["boAt ANC under ₹4000", ["rockerz-plus-450-anc"], 0],
+  ["Running shoes under ₹3k", [], 0],
+  ["Laptop for coding under 60k", ["vivobook-go-15"], 0],
+  ["laptop with 32 GB RAM", [], 0],
   ["phone under 50k", [], 0],
   ["refund status", [], 0],
   ["నా ఆర్డర్ ఎక్కడ?", [], 2],
@@ -51,16 +59,16 @@ for (const [query, ids, lang] of [
 test("follow-up keeps constraints, switches category", () => {
   assert.deepEqual(
     plan(question("Compare these", ["Laptops under 60000"])).answer.ids,
-    ["l2", "l1"],
+    ["vivobook-go-15"],
   );
   assert.deepEqual(plan(question("Laptops", ["shoes under 3000"])).answer.ids, [
-    "l2",
-    "l1",
-    "l3",
+    "vivobook-go-15",
+    "vivobook-15",
+    "tuf-f16",
   ]);
   assert.deepEqual(
-    plan(question("Under 3k", ["headphones under 7000"])).answer.ids,
-    ["h2"],
+    plan(question("Under 2k", ["headphones under 7000"])).answer.ids,
+    ["rockerz-425"],
   );
 });
 test("routes explicitly opted-in accounts only", () => {
@@ -203,7 +211,11 @@ import { secondary } from "../server/secondary.ts";
 test("shortcuts retain language, budget and category", () => {
   const a = plan(question("Compare these", ["హెడ్‌ఫోన్లు 5000 లోపు"])).answer;
   assert.equal(a.lang, 2);
-  assert.deepEqual(a.ids, ["h2", "h1"]);
+  assert.deepEqual(a.ids, [
+    "rockerz-425",
+    "rockerz-plus-450-anc",
+    "tune-520bt",
+  ]);
   assert.equal(
     plan(question("Show the cheapest", ["दौड़ के लिए जूते"])).answer.lang,
     1,
@@ -257,16 +269,24 @@ test("chained follow-ups retain the shopper's language and named comparison", ()
     question("Show the cheapest", ["హెడ్‌ఫోన్లు 5000 లోపు", "Compare these"]),
   ).answer;
   assert.equal(a.lang, 2);
-  assert.deepEqual(a.ids, ["h2", "h1"]);
+  assert.deepEqual(a.ids, [
+    "rockerz-425",
+    "rockerz-plus-450-anc",
+    "tune-520bt",
+  ]);
   assert.deepEqual(
-    plan(question("Show products", ["Compare Aural Halo vs Melo Lite"])).answer
-      .ids,
-    ["h2", "h1"],
+    plan(
+      question("Show products", ["Compare JBL Tune 520BT vs boAt Rockerz 425"]),
+    ).answer.ids,
+    ["rockerz-425", "tune-520bt"],
   );
-  assert.deepEqual(plan(question("Headphones without ANC")).answer.ids, ["h2"]);
+  assert.deepEqual(plan(question("Headphones without ANC")).answer.ids, [
+    "rockerz-425",
+    "tune-520bt",
+  ]);
   assert.deepEqual(plan(question("Headphones with ANC")).answer.ids, [
-    "h1",
-    "h3",
+    "rockerz-plus-450-anc",
+    "tune-770nc",
   ]);
 });
 
@@ -382,9 +402,9 @@ test("clear preference winners stay first without using AI or losing comparison 
     mock("unexpected"),
   );
   for (const [query, id] of [
-    ["Travel headphones under ₹5,000", "h1"],
-    ["Compare laptops for editing and gaming", "l3"],
-    ["నడక కోసం షూలు", "s2"],
+    ["Travel headphones under ₹5,000", "rockerz-plus-450-anc"],
+    ["Compare laptops for editing and gaming", "tuf-f16"],
+    ["నడక కోసం షూలు", "brace-walk"],
   ]) {
     const q = question(query),
       p = plan(q);
@@ -399,21 +419,25 @@ test("clear preference winners stay first without using AI or losing comparison 
       new Budget(),
     );
     assert.equal(answer.ids[0], id);
-    assert.equal(answer.source, "Demo catalog");
+    assert.equal(answer.source, "Brand catalog");
   }
   assert.equal(stub.mock.callCount(), 0);
 });
 
 test("only ties reach the model, and facts support ambiguous use cases", async (t) => {
-  assert.deepEqual(fixtures.answer.ids, ["l1", "l3", "l2"]);
+  assert.deepEqual(fixtures.answer.ids, [
+    "vivobook-15",
+    "tuf-f16",
+    "vivobook-go-15",
+  ]);
   assert.equal(fixtures.options.length, 2);
   const q = question("Headphones under ₹5,000 to block background chatter"),
     p = plan(q);
-  assert.equal(p.options.length, 2);
+  assert.equal(p.options.length, 3);
   t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
     const system = JSON.parse(String(init.body)).messages[0].content;
-    assert.match(system, /ANC · 32 h/);
-    assert.doesNotMatch(system, /Studio/);
+    assert.match(system, /ANC · Bluetooth 6.0/);
+    assert.doesNotMatch(system, /770NC/);
     return mock(p.options[1]);
   });
   const a = await recommend(q, p, env, signal, () => {}, new Budget());

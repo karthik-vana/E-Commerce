@@ -1,3 +1,4 @@
+import { catalogName } from "../src/catalog.ts";
 import { api } from "./api.ts";
 import { routes, type Env } from "./ai.ts";
 import { destination } from "./relay.ts";
@@ -29,7 +30,10 @@ export async function secondary(
           (s) => Array.isArray(names) && names.includes(s),
         );
         return Response.json(
-          { catalog: "demo", providers: [...new Set([...direct, ...extra])] },
+          {
+            catalog: catalogName,
+            providers: [...new Set([...direct, ...extra])],
+          },
           {
             headers: {
               "Cache-Control": "no-store",

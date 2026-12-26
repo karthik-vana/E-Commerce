@@ -2,7 +2,7 @@
 
 [Open on Netlify](https://shopmind-ai-kv.netlify.app) · [Open on Vercel](https://shopmind-ai-kv.vercel.app)
 
-A personal shopping assistant for exploring products, comparing trade-offs and keeping a shortlist. Its 12 sample products, prices, specs and illustrations are fictional. No store is connected. It cannot look up an order, initiate a refund, verify reviews or take a payment.
+A personal shopping assistant for exploring products, comparing trade-offs and keeping a shortlist. Browse [14 products checked against six brands’ India websites](docs/catalog.md) on 26 December 2026. Cards and comparisons show a dated listed price or MRP, variant and official source link. Confirm current prices, stock, seller and warranty with the brand. Category artwork is illustrative. No checkout or live merchant feed is connected. It cannot look up an order, initiate a refund, verify reviews or take a payment.
 
 ## Run on your computer
 
@@ -20,7 +20,7 @@ Open [ShopMind on port 4173](http://127.0.0.1:4173). To edit with hot reload, ke
 
 Try “Travel headphones under ₹5,000”, followed by “Compare these”. Use Explore to filter by category, brand, specification or budget. Select two or three products for a table. Choose the heart to save a product. Use Ctrl/Cmd + K to search chats. Enter sends a message and Shift + Enter starts a new line.
 
-English, Hindi and Telugu are supported for catalog questions and order guidance. Try “ల్యాప్‌టాప్ 60000 లోపు” or “दौड़ के लिए जूते”. The navigation and product specs are in English. The parser covers the sample categories, common preferences and INR budgets. It can miss paraphrases, mixed languages, negation, unsupported brands and complex constraints. Use the filters for exact constraints.
+English, Hindi and Telugu are supported for catalog questions and order guidance. Try “ల్యాప్‌టాప్ 60000 లోపు” or “दौड़ के लिए जूते”. The navigation and product specs are in English. The parser covers the four catalog categories, common preferences and INR budgets. It can miss paraphrases, mixed languages, negation, unsupported brands and complex constraints. Use the filters for exact constraints.
 
 ## AI and privacy
 
@@ -49,7 +49,7 @@ End-to-end tests start their own production server. Stop any existing instance o
 
 ## Release and maintain
 
-After changing the catalog or API, update the fixtures and rerun all checks. Keep dependency changes in the lockfile. Review provider quotas, regional conditions and data policies before enabling new routes. Inspect aggregate failures and rate limits in the host dashboard without recording question bodies.
+After changing the catalog or API, update the source register and fixtures and rerun all checks. Keep dependency changes in the lockfile. Review provider quotas, regional conditions and data policies before enabling new routes. Inspect aggregate failures and rate limits in the host dashboard without recording question bodies.
 
 - [Deployment, rollback and secret management](docs/deploy.md)
 - [Architecture, guardrails and provider comparison](docs/architecture.md)
@@ -59,4 +59,4 @@ The pre-migration Streamlit implementation remains in [Git history](https://gith
 
 ### Production AI check
 
-The Netlify site can share the Vercel API without a second copy of the Groq key. See the [deployment guide](docs/deploy.md) for the allowed address and fallback settings. Visit Settings, enable **Allow AI ranking**, then ask “Headphones under ₹5,000 to block background chatter”. AI ranks tied matches using details beyond keyword scores. When one product matches more of the stated preferences, the catalog ranks it first without a model call. Look for the provider and model beside the reply. Try a Telugu or Hindi request in a new chat. A label of Demo catalog, Local guide, Local fallback or Offline indicates a response without accepted model text.
+The Netlify site can share the Vercel API without a second copy of the Groq key. See the [deployment guide](docs/deploy.md) for the allowed address and fallback settings. Visit Settings, enable **Allow AI ranking**, then ask “Headphones under ₹5,000 to block background chatter”. AI ranks tied matches using details beyond keyword scores. When one product matches more of the stated preferences, the catalog ranks it first without a model call. Look for the provider and model beside the reply. Try a Telugu or Hindi request in a new chat. A label of Brand catalog, Local guide, Local fallback or Offline indicates a response without accepted model text.

@@ -22,7 +22,12 @@ export const fresh: Store = {
   cloud: false,
   remember: true,
 };
-export const key = "shopmind.v3";
+// Keep legacy demonstration IDs isolated. Never map them to a real product.
+export const key = "shopmind.brands.v1";
+export function eraseDeviceData() {
+  localStorage.removeItem(key);
+  localStorage.removeItem("shopmind.v3");
+}
 export function load(): Store {
   try {
     const data = JSON.parse(localStorage.getItem(key) || "null");
@@ -87,7 +92,16 @@ export async function ask(
     for (const line of lines) {
       const event = JSON.parse(line);
       if (event.delta) delta(event.delta);
-      if (event.answer) return event.answer as Answer;
+      if (event.answer) {
+        if (
+          !Array.isArray(event.answer.ids) ||
+          event.answer.ids.some(
+            (id: unknown) => !catalog.some((p) => p.id === id),
+          )
+        )
+          throw Error("Catalog version mismatch");
+        return event.answer as Answer;
+      }
     }
   }
   throw Error("Response interrupted. Retry your message.");

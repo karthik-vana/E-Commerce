@@ -16,7 +16,7 @@ For a local packaging check run `npx wrangler@4.177.0 deploy --dry-run` after bu
 
 ## Verification and recovery
 
-Check the actual published URL and GET /api/chat. Confirm its catalog value is demo. Exercise search, wishlist and comparison at phone and desktop widths. Enable optional AI in Settings and verify the source and streamed content. A successful HTML response alone does not prove the API works.
+Check the actual published URL and GET /api/chat. Confirm its catalog value is `brand-snapshots-in`. Exercise search, wishlist and comparison at phone and desktop widths. Enable optional AI in Settings and verify the source and streamed content. A successful HTML response alone does not prove the API works.
 
 For rollback select the last known working version in the host deployments panel and revert the faulty Git commit via review. Revoke exposed tokens before provisioning replacements, rotate them in the affected host and Actions secret settings, and confirm the next deployment. The workflow gives no repository write access to pull requests. Do not print the environment in CI.
 

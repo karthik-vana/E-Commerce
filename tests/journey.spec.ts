@@ -12,7 +12,7 @@ test("chat, context, preferences, saving and deleting", async ({ page: p }) => {
   await p.goto("/");
   await button(p, "Hide sidebar").click();
   await button(p, "Show sidebar").click();
-  await button(p, "Demo catalog").click();
+  await button(p, "Brand sources").click();
   await p.keyboard.press("Escape");
   await button(p, "Dark theme").click();
   await check(p);
@@ -25,9 +25,11 @@ test("chat, context, preferences, saving and deleting", async ({ page: p }) => {
   await button(p, "Apply filters").click();
   await p.getByLabel("Shopping question").fill("Travel under ₹5,000");
   await p.getByLabel("Shopping question").press("Enter");
-  await expect(p.locator(".card")).toHaveCount(2);
-  await expect(p.locator(".card h3").first()).toHaveText("Aural Halo");
-  await button(p, "Save Halo").click();
+  await expect(p.locator(".card")).toHaveCount(3);
+  await expect(p.locator(".card h3").first()).toHaveText(
+    "boAt Rockerz Plus 450 ANC",
+  );
+  await button(p, "Save Rockerz Plus 450 ANC").click();
   await button(p, "Helpful").click();
   await expect(button(p, "Helpful")).toHaveAttribute("aria-pressed", "true");
   await button(p, "Not helpful").click();
@@ -53,17 +55,17 @@ test("chat, context, preferences, saving and deleting", async ({ page: p }) => {
   await button(p, "Confirm").click();
   await button(p, /Wishlist/).click();
   await expect(p.locator(".card")).toHaveCount(1);
-  await button(p, "Save Halo").click();
+  await button(p, "Save Rockerz Plus 450 ANC").click();
   await button(p, "Browse all products").click();
-  await expect(p.locator(".card")).toHaveCount(12);
+  await expect(p.locator(".card")).toHaveCount(14);
 });
 test("catalog search, filters, comparison and cleanup", async ({ page: p }) => {
   await p.goto("/");
   await button(p, "View all").click();
-  await p.getByLabel("Search products").fill("Aural");
+  await p.getByLabel("Search products").fill("JBL");
   await expect(p.locator(".card")).toHaveCount(2);
   await p.getByLabel("Search products").fill("");
-  await p.getByLabel("Brand").selectOption("Aural");
+  await p.getByLabel("Brand").selectOption("boAt");
   await p.getByLabel("Specification").selectOption("ANC");
   await p.getByLabel("Max price").fill("4000");
   await expect(p.locator(".card")).toHaveCount(1);
@@ -75,7 +77,7 @@ test("catalog search, filters, comparison and cleanup", async ({ page: p }) => {
   await button(p, "Compare (2)").click();
   await expect(p.getByRole("table")).toBeVisible();
   await p.locator("table button").first().click();
-  await button(p, "Air 14").click();
+  await button(p, "Vivobook 15").click();
   await button(p, "Explore products").click();
   await button(p, "Clear comparison").click();
   await button(p, "Settings").click();
@@ -100,7 +102,7 @@ test("mobile, language, help, cancellation and network fallback", async ({
   await expect(p.locator("section > p")).toContainText("రీఫండ్");
   await p.getByLabel("Shopping question").fill("Travel headphones under ₹5000");
   await button(p, "Send question").click();
-  await expect(p.locator(".card")).toHaveCount(2);
+  await expect(p.locator(".card")).toHaveCount(3);
   await button(p, "Compare these").click();
   await expect(p.getByRole("table")).toBeVisible();
   await expect(p.locator("header")).toBeInViewport({ ratio: 1 });
@@ -128,4 +130,53 @@ test("mobile, language, help, cancellation and network fallback", async ({
       await p.locator("main").evaluate((e) => e.scrollWidth - e.clientWidth),
     ).toBeLessThanOrEqual(1);
   }
+});
+
+test("official links, reviewed variants, MRP and no reuse of demo wishlist IDs", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() =>
+    localStorage.setItem(
+      "shopmind.v3",
+      JSON.stringify({ saved: ["h1"], compare: [], chats: [] }),
+    ),
+  );
+  await p.goto("/");
+  await expect(button(p, /Wishlist/)).toContainText("0");
+  await button(p, "Brand sources").click();
+  await expect(p.getByRole("dialog")).toContainText("in.jbl.com");
+  await p.keyboard.press("Escape");
+  await button(p, "Explore").click();
+  await expect(p.locator(".card a.brandlink")).toHaveCount(14);
+  await p.getByLabel("Search products").fill("FX607VB-RL087WS");
+  await expect(p.locator(".card h3")).toHaveText("ASUS TUF Gaming F16");
+  await expect(p.locator("time")).toHaveAttribute(
+    "datetime",
+    /^20\d\d-\d\d-\d\d$/,
+  );
+  await expect(p.locator(".price")).toContainText("MRP");
+  const link = p.getByRole("link", { name: /View on ASUS/ });
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://in.store.asus.com/gaming-laptop-asus-tuf-gaming-f16-fx607vb-rl087ws.html",
+  );
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  await p
+    .context()
+    .route("https://in.store.asus.com/**", (route) =>
+      route.fulfill({ status: 200, body: "External navigation fixture" }),
+    );
+  const popup = p.waitForEvent("popup");
+  await link.click();
+  const tab = await popup;
+  expect(tab.url()).toBe(await link.getAttribute("href"));
+  expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+  await tab.close();
+  await button(p, "New chat").click();
+  await p
+    .getByLabel("Shopping question")
+    .fill("Compare JBL Tune 520BT vs boAt Rockerz Plus 450 ANC");
+  await button(p, "Send question").click();
+  await expect(p.locator("table .brandlink")).toHaveCount(2);
+  await expect(p.locator("table time")).toHaveCount(2);
 });
