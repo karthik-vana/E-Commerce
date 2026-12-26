@@ -881,8 +881,10 @@ function App() {
                   Allow AI ranking
                 </label>
                 <p>
-                  The current request and up to two recent questions may go to{" "}
-                  {providers.join(" or ")}. Avoid personal information.
+                  AI chooses between equally matched products. Clear matches
+                  stay local. The current request and up to two recent questions
+                  may go to {providers.join(" or ")}. Avoid personal
+                  information.
                 </p>
               </>
             ) : (

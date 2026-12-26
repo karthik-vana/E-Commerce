@@ -376,3 +376,52 @@ test("direct provider quota can fall back to the verified Worker without forward
   );
   assert.equal(stub.mock.callCount(), 2);
 });
+
+test("clear preference winners stay first without using AI or losing comparison alternatives", async (t) => {
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    mock("unexpected"),
+  );
+  for (const [query, id] of [
+    ["Travel headphones under ₹5,000", "h1"],
+    ["Compare laptops for editing and gaming", "l3"],
+    ["నడక కోసం షూలు", "s2"],
+  ]) {
+    const q = question(query),
+      p = plan(q);
+    assert.ok(p.answer.ids.length > 1);
+    assert.deepEqual(p.options, []);
+    const answer = await recommend(
+      q,
+      p,
+      env,
+      signal,
+      () => assert.fail(),
+      new Budget(),
+    );
+    assert.equal(answer.ids[0], id);
+    assert.equal(answer.source, "Demo catalog");
+  }
+  assert.equal(stub.mock.callCount(), 0);
+});
+
+test("only ties reach the model, and facts support ambiguous use cases", async (t) => {
+  assert.deepEqual(fixtures.answer.ids, ["l1", "l3", "l2"]);
+  assert.equal(fixtures.options.length, 2);
+  const q = question("Headphones under ₹5,000 to block background chatter"),
+    p = plan(q);
+  assert.equal(p.options.length, 2);
+  t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
+    const system = JSON.parse(String(init.body)).messages[0].content;
+    assert.match(system, /ANC · 32 h/);
+    assert.doesNotMatch(system, /Studio/);
+    return mock(p.options[1]);
+  });
+  const a = await recommend(q, p, env, signal, () => {}, new Budget());
+  assert.match(a.source, /Groq/);
+  assert.equal(a.ids[0], p.answer.ids[1]);
+  assert.equal(
+    plan(question("Compare laptops for GPU-intensive 3D rendering")).options
+      .length,
+    3,
+  );
+});

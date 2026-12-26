@@ -6,12 +6,25 @@ const health = await fetch(origin + "/api/chat");
 if (!health.ok) throw Error("Cannot reach ShopMind");
 const { providers } = await health.json();
 console.log("Enabled providers", providers);
+const ambiguous = [
+  {
+    query: "Headphones under ₹5,000 to block background chatter",
+    expected: "h1",
+    cloud: true,
+  },
+  {
+    query: "Compare laptops for GPU-intensive 3D rendering",
+    expected: "l3",
+    cloud: true,
+  },
+];
 const cases = [
-  { query: "Travel headphones under ₹5,000", expected: "h1", cloud: true },
+  ...(wantAI ? ambiguous : []),
+  { query: "Travel headphones under ₹5,000", expected: "h1", cloud: false },
   {
     query: "Compare laptops for editing and gaming",
     expected: "l3",
-    cloud: true,
+    cloud: false,
   },
   { query: "నడక కోసం షూలు", expected: "s2", cloud: false },
   { query: "दौड़ के लिए जूते", expected: "s1", cloud: false },
@@ -60,8 +73,8 @@ for (const c of cases) {
 console.log(
   "Top choice matches:",
   correct,
-  "/ 4. Verified remote responses:",
+  "/ " + cases.length + ". Verified remote responses:",
   online,
   "/ " + (wantAI ? 2 : 0),
 );
-if (correct !== 4 || (wantAI && online !== 2)) process.exitCode = 1;
+if (correct !== cases.length || (wantAI && online !== 2)) process.exitCode = 1;
