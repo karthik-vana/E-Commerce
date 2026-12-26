@@ -1,33 +1,38 @@
-import { emptyFilters, type Answer } from "../src/catalog.ts";
+import { catalogName, emptyFilters, type Answer } from "../src/catalog.ts";
 const url = process.env.SHOPMIND_URL ?? "http://127.0.0.1:4173";
 const wantAI = !!process.env.SHOPMIND_URL;
 const origin = new URL(url).origin;
 const health = await fetch(origin + "/api/chat");
 if (!health.ok) throw Error("Cannot reach ShopMind");
-const { providers } = await health.json();
+const { providers, catalog } = await health.json();
+if (catalog !== catalogName) throw Error("Unexpected deployed catalog");
 console.log("Enabled providers", providers);
 const ambiguous = [
   {
     query: "Headphones under ₹5,000 to block background chatter",
-    expected: "h1",
+    expected: "rockerz-plus-450-anc",
     cloud: true,
   },
   {
     query: "Compare laptops for GPU-intensive 3D rendering",
-    expected: "l3",
+    expected: "tuf-f16",
     cloud: true,
   },
 ];
 const cases = [
   ...(wantAI ? ambiguous : []),
-  { query: "Travel headphones under ₹5,000", expected: "h1", cloud: false },
   {
-    query: "Compare laptops for editing and gaming",
-    expected: "l3",
+    query: "Travel headphones under ₹5,000",
+    expected: "rockerz-plus-450-anc",
     cloud: false,
   },
-  { query: "నడక కోసం షూలు", expected: "s2", cloud: false },
-  { query: "दौड़ के लिए जूते", expected: "s1", cloud: false },
+  {
+    query: "Compare laptops for editing and gaming",
+    expected: "tuf-f16",
+    cloud: false,
+  },
+  { query: "నడక కోసం షూలు", expected: "brace-walk", cloud: false },
+  { query: "दौड़ के लिए जूते", expected: "fade-pro", cloud: false },
 ];
 let correct = 0,
   online = 0;

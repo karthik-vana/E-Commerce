@@ -1,3 +1,4 @@
+import { catalogName } from "../src/catalog.ts";
 import {
   categories,
   brands,
@@ -80,7 +81,10 @@ export async function api(
   if (url.pathname !== "/api/chat") return fail(404, "Not found");
   if (req.method === "GET")
     return Response.json(
-      { catalog: "demo", providers: routes(env, false).map((r) => r.provider) },
+      {
+        catalog: catalogName,
+        providers: routes(env, false).map((r) => r.provider),
+      },
       { headers },
     );
   if (req.method !== "POST") return fail(405, "Use POST");

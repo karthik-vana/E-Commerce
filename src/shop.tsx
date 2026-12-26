@@ -1,10 +1,68 @@
-import { Heart, Scale, Check, X } from "lucide-react";
-import { type Lang, product, photo, money } from "./catalog.ts";
+import {
+  Heart,
+  Scale,
+  Check,
+  X,
+  ExternalLink,
+  Headphones,
+  Footprints,
+  Watch,
+  Laptop,
+  BadgeCheck,
+} from "lucide-react";
+import {
+  type Lang,
+  product,
+  type Product,
+  checkedOn,
+  needsReview,
+  money,
+} from "./catalog.ts";
 export type Selection = {
   saved: string[];
   compare: string[];
   toggle: (id: string, list: "saved" | "compare") => void;
 };
+const icons = {
+  Headphones,
+  Sneakers: Footprints,
+  Smartwatches: Watch,
+  Laptops: Laptop,
+};
+function BrandLink({ p }: { p: Product }) {
+  return (
+    <a
+      className="brandlink"
+      href={p.source}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+      aria-label={
+        "View on " +
+        p.brand +
+        " " +
+        p.name +
+        " on " +
+        new URL(p.source).hostname +
+        " (opens in a new tab)"
+      }
+    >
+      View on {p.brand}
+      <ExternalLink aria-hidden="true" />
+    </a>
+  );
+}
+function Price({ p }: { p: Product }) {
+  return (
+    <div className="price">
+      <b>{money(p.price)}</b>
+      <small>
+        {needsReview(p) ? "Historical · " : ""}
+        {p.priceType} · <time dateTime={p.checked}>{checkedOn(p)}</time>
+      </small>
+    </div>
+  );
+}
 export function Cards({
   ids,
   lang = 0,
@@ -18,16 +76,16 @@ export function Cards({
     <div className="cards">
       {ids.map((id) => {
         const p = product(id),
+          Icon = icons[p.category],
           liked = state.saved.includes(id),
           selected = state.compare.includes(id);
         return (
           <article className="card" key={id}>
             <div className={"cardpic " + p.category}>
-              <img
-                loading="lazy"
-                src={photo(p.category)}
-                alt={p.category + " illustration"}
-              />
+              <div className="typeMark" aria-hidden="true">
+                <Icon />
+                <span>{p.brand}</span>
+              </div>
               <button
                 className="icon heart"
                 aria-label={"Save " + p.name}
@@ -38,11 +96,11 @@ export function Cards({
               </button>
             </div>
             <div className="details">
-              <small>{p.category}</small>
+              <small className="variant">{p.variant}</small>
               <h3>
                 {p.brand} {p.name}
               </h3>
-              <b>{money(p.price)}</b>
+              <Price p={p} />
               <p>{p.spec}</p>
               <div className="why">
                 <Check />
@@ -52,6 +110,7 @@ export function Cards({
                 <X />
                 {p.con[lang]}
               </div>
+              <BrandLink p={p} />
               <button
                 className="outline"
                 aria-pressed={selected}
@@ -85,39 +144,48 @@ export function Comparison({
       aria-label="Product comparison"
     >
       <table>
-        <caption>Sample products · INR</caption>
+        <caption>
+          <BadgeCheck aria-hidden="true" /> Official brand listings · Check
+          today’s price and stock on the brand site
+        </caption>
         <thead>
           <tr>
             <th>Product</th>
             {products.map((p) => (
               <th key={p.id} scope="col">
-                <img src={photo(p.category)} alt="" />
                 {p.brand} {p.name}
+                <small className="variant">{p.variant}</small>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {["Price", "Category", "Specs", "Strength", "Trade-off"].map(
-            (k, i) => (
-              <tr key={k}>
-                <th scope="row">{k}</th>
-                {products.map((p) => (
-                  <td key={p.id}>
-                    {
-                      [
-                        money(p.price),
-                        p.category,
-                        p.spec,
-                        p.pro[lang],
-                        p.con[lang],
-                      ][i]
-                    }
-                  </td>
-                ))}
-              </tr>
-            ),
-          )}
+          {[
+            "Price",
+            "Category",
+            "Specs",
+            "Strength",
+            "Trade-off",
+            "Source",
+          ].map((k, i) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              {products.map((p) => (
+                <td key={p.id}>
+                  {
+                    [
+                      <Price key="price" p={p} />,
+                      p.category,
+                      p.spec,
+                      p.pro[lang],
+                      p.con[lang],
+                      <BrandLink key="brand" p={p} />,
+                    ][i]
+                  }
+                </td>
+              ))}
+            </tr>
+          ))}
           <tr>
             <th scope="row">Wishlist</th>
             {ids.map((id) => (

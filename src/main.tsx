@@ -35,6 +35,9 @@ import {
 } from "lucide-react";
 import {
   catalog,
+  brands,
+  checkedOn,
+  money,
   categories,
   photo,
   languages,
@@ -44,7 +47,15 @@ import {
   type Question,
   type Answer,
 } from "./catalog.ts";
-import { load, ask, persist, fresh, type Store, type Turn } from "./session.ts";
+import {
+  load,
+  ask,
+  persist,
+  fresh,
+  eraseDeviceData,
+  type Store,
+  type Turn,
+} from "./session.ts";
 import { Select, FilterFields } from "./filters.tsx";
 import { privateText, plan } from "./engine.ts";
 import "./style.css";
@@ -257,7 +268,7 @@ function App() {
             draft(query);
             return;
           }
-          a = { ...plan(q).answer, source: "Offline · demo catalog" };
+          a = { ...plan(q).answer, source: "Offline · saved catalog" };
         }
       if (!controller.signal.aborted) finish(id, { q, a }, previous);
     } finally {
@@ -284,6 +295,29 @@ function App() {
     });
     notify("Feedback updated on this device");
   }
+  function answerWithSources(a: Answer) {
+    return [
+      a.text,
+      ...a.ids.map((id) => {
+        const p = product(id);
+        return (
+          p.brand +
+          " " +
+          p.name +
+          " · " +
+          p.variant +
+          " · " +
+          p.priceType +
+          " " +
+          money(p.price) +
+          " · Checked " +
+          checkedOn(p) +
+          " · " +
+          p.source
+        );
+      }),
+    ].join("\n");
+  }
   function exportChat() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -292,12 +326,7 @@ function App() {
           turns
             .map(
               (t) =>
-                "You · " +
-                t.q.query +
-                "\nShopMind · " +
-                t.a.text +
-                "\n" +
-                t.a.ids.map((id) => product(id).name).join(", "),
+                "You · " + t.q.query + "\nShopMind · " + answerWithSources(t.a),
             )
             .join("\n\n"),
         ],
@@ -492,7 +521,7 @@ function App() {
     .filter(
       (p) =>
         (page === 2 ? store.saved.includes(p.id) : matches(p, filter)) &&
-        [p.brand, p.name, p.category, p.spec, ...p.tags]
+        [p.brand, p.name, p.category, p.spec, p.variant, ...p.tags]
           .join(" ")
           .toLowerCase()
           .includes(term.trim().toLowerCase()),
@@ -559,7 +588,7 @@ function App() {
               onClick={() => open("About this catalog")}
             >
               <Info />
-              Demo catalog
+              Brand sources
             </button>
             <button
               className="icon"
@@ -578,10 +607,7 @@ function App() {
                 <h1>
                   What are you <em>shopping for?</em>
                 </h1>
-                <p>
-                  Find products, compare options, and get advice tailored to
-                  you.
-                </p>
+                <p>Explore products from official brand pages in India.</p>
               </div>
               {composer}
               <div className="suggestions">
@@ -654,7 +680,7 @@ function App() {
                       onClick={() =>
                         navigator.clipboard
                           ? navigator.clipboard
-                              .writeText(a.text)
+                              .writeText(answerWithSources(a))
                               .then(() => notify("Copied"))
                               .catch(() =>
                                 notify("Select the text to copy it."),
@@ -726,8 +752,11 @@ function App() {
               ) : (
                 <>
                   <p>
-                    {page === 2 ? "Saved on this device. " : ""}Sample products
-                    and prices · No live inventory
+                    {page === 2 ? "Saved on this device. " : ""}
+                    {results.length} of{" "}
+                    {page === 2 ? store.saved.length : catalog.length} products
+                    · Dated India prices. Check current offers on the brand’s
+                    site.
                   </p>
                   {page === 1 && (
                     <>
@@ -923,9 +952,30 @@ function App() {
         ) : dialog === "About this catalog" ? (
           <>
             <p>
-              All 12 products, prices, and specifications are fictional
-              examples. Images illustrate categories. Check actual offers and
-              policies with the seller.
+              We checked {catalog.length} products against {brands.length}{" "}
+              official brand stores in India. Open each product’s brand link to
+              verify its model, photos and current offer.
+            </p>
+            <p>
+              Prices are snapshots in INR. MRP means maximum retail price. We do
+              not track live stock, discounts or reviews, or authenticate
+              sellers or individual units. Illustrations on the home screen
+              represent categories.
+            </p>
+            <ul className="sources">
+              {brands.map((brand) => (
+                <li key={brand}>
+                  <strong>{brand}</strong> ·{" "}
+                  {
+                    new URL(catalog.find((p) => p.brand === brand)!.source)
+                      .hostname
+                  }
+                </li>
+              ))}
+            </ul>
+            <p>
+              Older demo lists are kept separate. Erase local data clears both
+              versions.
             </p>
             <p>
               Chats, wishlist, and feedback are stored in this browser. Your
@@ -955,6 +1005,13 @@ function App() {
                     });
                     if (target === active) go(0);
                   } else {
+                    try {
+                      eraseDeviceData();
+                    } catch {
+                      notify(
+                        "Could not clear browser storage. Check your browser settings.",
+                      );
+                    }
                     update(fresh);
                     go(0);
                     setSearch("");
