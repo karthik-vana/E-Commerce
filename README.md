@@ -1,5 +1,7 @@
 # ShopMind AI
 
+[Open on Netlify](https://shopmind-ai-kv.netlify.app) · [Open on Vercel](https://shopmind-ai-kv.vercel.app)
+
 A personal shopping assistant for exploring products, comparing trade-offs and keeping a shortlist. Its 12 sample products, prices, specs and illustrations are fictional. No store is connected. It cannot look up an order, initiate a refund, verify reviews or take a payment.
 
 ## Run on your computer

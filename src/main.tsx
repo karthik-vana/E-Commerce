@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  Sparkles,
   Plus,
   Heart,
   Scale,
@@ -169,6 +170,7 @@ function App() {
         ?.scrollIntoView({ block: "start" });
   }, [pending, active, page, turns.length]);
   function stop() {
+    if (pending) draft(pending);
     request.current?.abort();
     request.current = null;
     wait("");
@@ -184,7 +186,10 @@ function App() {
     fail("");
     draft("");
     find("");
-    setFilter(emptyFilters);
+    setFilter(
+      store.chats.find((c) => c.id === id)?.turns.at(-1)?.q.filters ??
+        emptyFilters,
+    );
     main.current?.scrollTo({ top: 0 });
     setTimeout(() => {
       if (!n && !id) input.current?.focus();
@@ -525,6 +530,16 @@ function App() {
             {page ? pages[page] : "ShopMind AI"}
           </strong>
           <div className="headerActions">
+            {providers.length > 0 && !chat && !page && (
+              <button
+                className="badge ai"
+                onClick={() => open("Settings")}
+                aria-label="AI ranking settings"
+              >
+                <Sparkles />
+                {store.cloud ? "AI on" : "Try AI"}
+              </button>
+            )}
             {chat && (
               <button
                 className="icon"

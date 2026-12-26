@@ -60,11 +60,16 @@ export function plan(q: Question): Plan {
   const query = normalize(q.query).trim();
   const past = q.history.slice(-6).map(normalize);
   const recent = [query, ...past.reverse()];
+  // UI shortcuts should not switch a Telugu or Hindi conversation to English.
+  const shortcut = /^(compare these|show the cheapest|show products)$/.test(
+    query,
+  );
+  const languageTurns = shortcut ? recent.slice(1) : recent;
   const picked = languages.indexOf(q.language);
   const lang = (
     picked > 0
       ? picked - 1
-      : (recent
+      : (languageTurns
           .map((s) =>
             /[\u0c00-\u0c7f]/.test(s)
               ? 2
@@ -156,12 +161,22 @@ export function plan(q: Question): Plan {
   const spec = context
     .map(
       (s) =>
-        specs.find((v) => s.includes(v.toLowerCase())) ??
+        specs.find((v) =>
+          new RegExp("\\b" + v.toLowerCase() + "\\b").test(s),
+        ) ??
         s.match(/\b(?:8|16|32)\s?gb\b/)?.[0].replace(/\s?gb/, " GB RAM") ??
         (/noise cancell/.test(s) ? "ANC" : undefined),
     )
     .find(Boolean);
   const max = context.map(budget).find((v) => v !== undefined);
+  if (/[$€£]|\b(?:usd|gbp|eur)\b/.test(query))
+    return simple(
+      say(
+        "This catalog uses Indian rupees. Please specify a budget in ₹.",
+        "कृपया भारतीय रुपये में बजट बताएं।",
+        "దయచేసి బడ్జెట్ రూపాయల్లో చెప్పండి.",
+      ),
+    );
   if (unsupported)
     return simple(
       say(

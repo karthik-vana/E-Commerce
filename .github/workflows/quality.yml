@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -31,13 +31,14 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: check
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -50,7 +51,10 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -eo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing deployment credentials"; exit 1; }
+          missing=0
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; missing=1; fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then echo "::error::Missing CLOUDFLARE_API_TOKEN"; missing=1; fi
+          if [[ "$missing" == 1 ]]; then exit 1; fi
           "$RUNNER_TEMP/deploy/node_modules/.bin/wrangler" deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
           url=$(grep -Eo 'https://shopmind-ai-kv\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)
           echo "SHOPMIND_URL=$url" >> "$GITHUB_ENV"

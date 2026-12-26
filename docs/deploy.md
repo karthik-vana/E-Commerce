@@ -12,10 +12,14 @@ For a local packaging check run `npx wrangler@4.177.0 deploy --dry-run` after bu
 
 - Use only [Netlify Free](https://www.netlify.com/pricing/), which pauses at its monthly credit limit. Import this repo with netlify.toml. The build uses Node 24, npm run build and dist. netlify/functions/chat.ts registers /api/chat. Keep automatic recharging off.
 - Use [Vercel Hobby](https://vercel.com/docs/plans/hobby) only for personal non-commercial use. Select Vite and Node 24. vercel.json sets security headers. api/chat.ts exports the Node Web handler. Commercial or affiliate use requires reviewing [Vercel terms](https://vercel.com/legal/terms) and disabling this target.
-- These hosts need their own free provider settings for remote rankings. Without them, deterministic shopping still works. Never reuse the deployment token as the inference token. Changing host secrets generally requires redeploying.
+- These hosts can use their own free provider settings or the shared Worker described below. Without them, deterministic shopping still works. Never reuse the deployment token as the inference token. Changing host secrets generally requires redeploying.
 
 ## Verification and recovery
 
 Check the actual published URL and GET /api/chat. Confirm its catalog value is demo. Exercise search, wishlist and comparison at phone and desktop widths. Enable optional AI in Settings and verify the source and streamed content. A successful HTML response alone does not prove the API works.
 
 For rollback select the last known working version in the host deployments panel and revert the faulty Git commit via review. Revoke exposed tokens before provisioning replacements, rotate them in the affected host and Actions secret settings, and confirm the next deployment. The workflow gives no repository write access to pull requests. Do not print the environment in CI.
+
+### Sharing a verified Worker
+
+The deploy job references the production environment. Set the two deployment secrets on the repository or that environment. After verification, secondary hosts may set SHOPMIND_WORKER_URL to the exact HTTPS origin of this account's shopmind-ai-kv Worker on workers.dev, without a trailing slash. Do not use an untrusted Worker. Leave the setting empty for local catalog mode. No credentials are forwarded. The relay forwards validated questions and history only for opted-in eligible rankings. The Worker sees a shared outbound IP, so its client limit can affect multiple visitors. Using one Worker also shares the daily free allowance.

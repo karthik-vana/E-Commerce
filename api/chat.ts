@@ -1,11 +1,10 @@
-import { api } from "../server/api.ts";
-import type { Env } from "../server/ai.ts";
+import { secondary } from "../server/secondary.ts";
 export default {
   fetch(req: Request) {
-    return api(
+    return secondary(
       req,
-      process.env as Env,
       req.headers.get("x-vercel-forwarded-for") || "unknown",
+      process.env,
     );
   },
 };

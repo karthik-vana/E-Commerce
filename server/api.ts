@@ -67,7 +67,12 @@ async function parse(req: Request) {
   }
   return JSON.parse(body + decoder.decode());
 }
-export async function api(req: Request, env: Env, client: string) {
+export async function api(
+  req: Request,
+  env: Env,
+  client: string,
+  relay?: string,
+) {
   const fail = (status: number, message: string) =>
     Response.json({ error: message }, { status, headers });
   const url = new URL(req.url);
@@ -90,6 +95,44 @@ export async function api(req: Request, env: Env, client: string) {
     return fail(413, "Request too large");
   const q = await parse(req).catch(() => null);
   if (!valid(q)) return fail(400, "Check your message and filters.");
+  const p = plan(q);
+  if (relay && q.cloud && p.options.length) {
+    try {
+      const body = JSON.stringify({
+        query: q.query,
+        history: q.history,
+        filters: {
+          category: q.filters.category,
+          brand: q.filters.brand,
+          max: q.filters.max,
+          spec: q.filters.spec,
+        },
+        language: q.language,
+        style: q.style,
+        cloud: true,
+      });
+      const upstream = await fetch(relay + "/api/chat", {
+        method: "POST",
+        redirect: "error",
+        headers: { origin: relay, "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(14500)]),
+      });
+      if (
+        upstream.ok &&
+        upstream.headers.get("content-type")?.startsWith("application/x-ndjson")
+      )
+        return new Response(upstream.body, {
+          headers: {
+            ...headers,
+            "Content-Type": "application/x-ndjson; charset=utf-8",
+          },
+        });
+      await upstream.body?.cancel();
+    } catch {
+      /* Fall through to safe deterministic results. */
+    }
+  }
   const encoder = new TextEncoder();
   const abort = new AbortController();
   const signal = AbortSignal.any([req.signal, abort.signal]);
@@ -100,7 +143,6 @@ export async function api(req: Request, env: Env, client: string) {
           controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
       try {
-        const p = plan(q);
         const answer = await recommend(q, p, env, signal, (delta) =>
           send({ delta }),
         );
