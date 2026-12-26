@@ -163,11 +163,15 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (!page && !home)
-      main.current
-        ?.querySelectorAll(".user")
-        .item(main.current.querySelectorAll(".user").length - 1)
-        ?.scrollIntoView({ block: "start" });
+    const viewport = main.current;
+    if (!viewport || page || home) return;
+    const row = viewport.querySelector(".thread > section:last-of-type .user");
+    const latest = pending ? viewport.querySelector(".thread > .user") : row;
+    if (latest)
+      viewport.scrollTop +=
+        latest.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        12;
   }, [pending, active, page, turns.length]);
   function stop() {
     if (pending) draft(pending);

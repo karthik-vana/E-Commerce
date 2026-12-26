@@ -98,6 +98,15 @@ test("mobile, language, help, cancellation and network fallback", async ({
   await p.getByLabel("Response language").selectOption("తెలుగు");
   await button(p, "Send question").click();
   await expect(p.locator("section > p")).toContainText("రీఫండ్");
+  await p.getByLabel("Shopping question").fill("Travel headphones under ₹5000");
+  await button(p, "Send question").click();
+  await expect(p.locator(".card")).toHaveCount(2);
+  await button(p, "Compare these").click();
+  await expect(p.getByRole("table")).toBeVisible();
+  await expect(p.locator("header")).toBeInViewport({ ratio: 1 });
+  expect(await p.evaluate(() => window.scrollY)).toBe(0);
+  await button(p, "Open navigation").click();
+  await button(p, "New chat").click();
   await p.route("**/api/chat", async (route) => {
     await new Promise((r) => setTimeout(r, 1000));
     await route.abort().catch(() => {});
@@ -105,7 +114,7 @@ test("mobile, language, help, cancellation and network fallback", async ({
   await p.getByLabel("Shopping question").fill("Laptops");
   await button(p, "Send question").click();
   await button(p, "Stop generation").click();
-  await expect(p.locator("section")).toHaveCount(1);
+  await expect(p.locator("section")).toHaveCount(0);
   await p.getByLabel("Response language").selectOption("हिन्दी");
   await p.getByLabel("Shopping question").fill("लैपटॉप");
   await button(p, "Send question").click();

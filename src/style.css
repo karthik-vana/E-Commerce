@@ -41,6 +41,9 @@
 * {
   box-sizing: border-box;
 }
+body {
+  overflow: hidden;
+}
 body,
 h1,
 h2,
@@ -843,7 +846,8 @@ input[type="checkbox"] {
 }
 .sr,
 .skip:not(:focus) {
-  position: absolute;
+  position: fixed;
+  inset: 0 auto auto 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
