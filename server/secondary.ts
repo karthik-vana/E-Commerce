@@ -1,48 +1,47 @@
 import { api } from "./api.ts";
-import type { Env } from "./ai.ts";
+import { routes, type Env } from "./ai.ts";
+import { destination } from "./relay.ts";
 
-// Secondary hosts can share the same confirmed, public Workers Free inference endpoint.
-// A client cannot select an origin or pass cookies, credentials or arbitrary headers.
+// Neither provider credentials nor browser headers are forwarded to the shared endpoint.
 export async function secondary(
   req: Request,
   client: string,
-  env: Env & { SHOPMIND_WORKER_URL?: string },
+  env: Env & { SHOPMIND_WORKER_URL?: string; SHOPMIND_VERCEL_URL?: string },
 ) {
-  const remote = env.SHOPMIND_WORKER_URL;
   const own = new URL(req.url);
-  const json =
-    req.headers.get("content-type")?.split(";")[0] === "application/json";
-  if (
-    !remote ||
-    !/^https:\/\/shopmind-ai-kv\.[a-z0-9-]+\.workers\.dev$/.test(remote) ||
-    own.pathname !== "/api/chat" ||
-    env.GROQ_API_KEY ||
-    env.CF_AI_TOKEN
-  )
+  const direct = routes(env, false).map((r) => r.provider);
+  const remote = destination(env, own.origin);
+  if (!remote || own.pathname !== "/api/chat" || direct.includes("Cloudflare"))
     return api(req, env, client);
   if (req.method === "GET") {
     try {
       const health = await fetch(remote + "/api/chat", {
         redirect: "error",
+        credentials: "omit",
         signal: AbortSignal.timeout(3500),
       });
-      if (health.ok && (await health.json()).providers?.includes("Cloudflare"))
-        return Response.json(
-          { catalog: "demo", providers: ["Cloudflare"] },
-          { headers: { "Cache-Control": "no-store" } },
+      if (health.ok) {
+        const names = (await health.json()).providers;
+        const allowed = remote.endsWith(".workers.dev")
+          ? ["Cloudflare"]
+          : ["Groq", "Cloudflare"];
+        const extra = allowed.filter(
+          (s) => Array.isArray(names) && names.includes(s),
         );
+        return Response.json(
+          { catalog: "demo", providers: [...new Set([...direct, ...extra])] },
+          {
+            headers: {
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          },
+        );
+      }
     } catch {
-      /* The catalog remains available without AI. */
+      // An unavailable fallback must not disable local answers or direct inference.
     }
-    return api(req, {}, client);
+    return api(req, env, client);
   }
-  if (
-    req.method !== "POST" ||
-    !json ||
-    req.headers.get("origin") !== own.origin ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return api(req, {}, client);
-  // Parse and validate locally before forwarding only opted-in ranking requests.
-  return api(req, {}, client, remote);
+  return api(req, env, client, remote);
 }

@@ -56,3 +56,7 @@ After changing the catalog or API, update the fixtures and rerun all checks. Kee
 - [GitHub Actions runs](https://github.com/karthik-vana/E-Commerce/actions)
 
 The pre-migration Streamlit implementation remains in [Git history](https://github.com/karthik-vana/E-Commerce/tree/bfb0ed2b9e9d401223e0a40da5af313348206f64). Use the new Node or Workers entry point. The old Streamlit hosting setup cannot run the Vite client.
+
+### Production AI check
+
+The Netlify site can share the Vercel API without a second copy of the Groq key. See the [deployment guide](docs/deploy.md) for the allowed address and fallback settings. Visit Settings, enable **Allow AI ranking**, then ask for travel headphones under ₹5,000. Look for the provider and model beside the reply. Try a Telugu or Hindi request in a new chat. A label of Demo catalog, Local guide, Local fallback or Offline indicates a response without accepted model text.
